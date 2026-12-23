@@ -1,0 +1,462 @@
+openapi: 3.0.3
+info:
+  title: 图书借阅管理系统
+  version: 1.0.0
+  description: |
+    注册后调用 /login，复制响应里的 data 到 Authorize。手动发请求时加上请求头 `Authorization: Bearer <token>`。
+    令牌有效期为 12 小时，服务重启后需重新登录。
+    借书时填图书编号，还书时填借阅记录编号。当前用户由令牌确定。
+    本地前端开发允许 localhost 和 127.0.0.1 来源跨域访问。
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: 用户
+  - name: 图书
+  - name: 借阅
+security:
+  - bearerAuth: []
+
+paths:
+  /register:
+    post:
+      tags: [用户]
+      summary: 注册普通读者
+      operationId: register
+      security: []
+      requestBody: { $ref: '#/components/requestBodies/Account' }
+      responses:
+        '200':
+          description: data 为新用户编号
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /login:
+    post:
+      tags: [用户]
+      summary: 登录
+      operationId: login
+      security: []
+      requestBody: { $ref: '#/components/requestBodies/Account' }
+      responses:
+        '200':
+          description: data 为 JWT 字符串
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data: { type: string, example: 'eyJhbGciOiJIUzI1NiJ9...' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /user/info:
+    get:
+      tags: [用户]
+      summary: 查看个人信息
+      operationId: getUserInfo
+      responses:
+        '200':
+          description: 当前登录的用户
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          id: { type: integer, example: 2 }
+                          username: { type: string, example: xiaolin }
+                          avatar: { type: string, nullable: true, example: null }
+                          admin: { type: boolean, description: 是否是管理员, example: false }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /user/avatar:
+    post:
+      tags: [用户]
+      summary: 上传或更换头像
+      operationId: uploadAvatar
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPG 或 PNG 图片，文件不超过 2 MB，宽和高分别不超过 4096 像素
+      responses:
+        '200':
+          description: data 为可访问的头像路径，前面拼上服务地址即可查看
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data: { type: string, example: /uploads/avatars/299ce9f2-7bf2-4ccb-892b-1299e8ddcac6.jpg }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413':
+          description: 文件太大
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { code: 413, message: 头像不能超过2MB, data: null }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /books:
+    get:
+      tags: [图书]
+      summary: 分页查书
+      operationId: listBooks
+      security: []
+      parameters:
+        - name: page
+          in: query
+          description: 页码，从第 1 页开始
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          description: 每页条数
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        - name: keyword
+          in: query
+          description: 按书名或作者模糊匹配
+          schema: { type: string, example: Java }
+        - name: category
+          in: query
+          description: 按分类精确匹配，可与关键词一起使用
+          schema: { type: string, example: 计算机 }
+      responses:
+        '200':
+          description: total 为符合条件的总条数，rows 为当前页的图书列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          total: { type: integer, format: int64, example: 1 }
+                          rows: { type: array, items: { $ref: '#/components/schemas/Book' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [图书]
+      summary: 新增图书（管理员）
+      operationId: addBook
+      requestBody: { $ref: '#/components/requestBodies/BookForm' }
+      responses:
+        '200':
+          description: data 为新图书编号
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /books/all:
+    get:
+      tags: [图书]
+      summary: 不分页查询全部图书
+      operationId: listAllBooks
+      security: []
+      responses:
+        '200':
+          description: 图书列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Book' } }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /books/categories:
+    get:
+      tags: [图书]
+      summary: 按分类统计图书种数
+      description: 每条未下架的书目记录计 1 种，不累加 stock 库存册数。
+      operationId: countByCategory
+      security: []
+      responses:
+        '200':
+          description: 每条书目计一次，例如同一条书目有 3 册库存，只计 1 种
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            category: { type: string, example: 计算机 }
+                            count: { type: integer, example: 4 }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /books/{id}:
+    parameters:
+      - $ref: '#/components/parameters/BookId'
+    get:
+      tags: [图书]
+      summary: 按编号查书
+      operationId: getBook
+      security: []
+      responses:
+        '200':
+          description: 图书详情
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Book' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    put:
+      tags: [图书]
+      summary: 修改图书信息（管理员）
+      operationId: updateBook
+      requestBody: { $ref: '#/components/requestBodies/BookForm' }
+      responses:
+        '200': { $ref: '#/components/responses/Done' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+    delete:
+      tags: [图书]
+      summary: 删除图书（管理员）
+      description: 还有人未归还这本书时不能删除。
+      operationId: deleteBook
+      responses:
+        '200': { $ref: '#/components/responses/Done' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /books/{id}/stock:
+    put:
+      tags: [图书]
+      summary: 单独修改库存（管理员）
+      operationId: updateStock
+      parameters:
+        - $ref: '#/components/parameters/BookId'
+        - name: stock
+          in: query
+          required: true
+          description: 调整后的可借册数
+          schema: { $ref: '#/components/schemas/Stock' }
+      responses:
+        '200': { $ref: '#/components/responses/Done' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  /borrow/{bookId}:
+    post:
+      tags: [借阅]
+      summary: 借书
+      operationId: borrowBook
+      description: |
+        库存至少有 1 册才能借。借过的书还清后才能再借。
+        每人默认最多同时借 5 本，可通过 app.max-books 调整。
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          description: 图书编号
+          schema: { type: integer, example: 1 }
+      responses:
+        '200':
+          description: 库存减 1，data 为本次借阅记录编号，归还时用它作为 recordId
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /borrow/{recordId}/return:
+    put:
+      tags: [借阅]
+      summary: 还书
+      operationId: returnBook
+      description: 只能归还自己未还的书。归还成功后库存加 1。
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          description: 取自 /borrow/records 列表中的 id
+          schema: { type: integer, example: 7 }
+      responses:
+        '200': { $ref: '#/components/responses/Done' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /borrow/records:
+    get:
+      tags: [借阅]
+      summary: 查看自己的借阅记录
+      operationId: listMyRecords
+      responses:
+        '200':
+          description: 最近的记录排在前面
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BorrowRecord' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    BookId:
+      name: id
+      in: path
+      required: true
+      description: 图书编号
+      schema: { type: integer, example: 1 }
+  requestBodies:
+    Account:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [username, password]
+            properties:
+              username:
+                type: string
+                description: 去掉首尾空格后为 2 到 20 个字符
+                minLength: 2
+                maxLength: 20
+                example: xiaolin
+              password:
+                type: string
+                format: password
+                description: 不能全为空白，UTF-8 编码后不超过 72 字节
+                minLength: 6
+                maxLength: 60
+                example: reader123
+    BookForm:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Book' }
+  schemas:
+    Stock:
+      type: integer
+      description: 当前可借册数
+      minimum: 0
+      maximum: 100000
+      example: 3
+    Book:
+      type: object
+      required: [name, author, category, stock]
+      properties:
+        id: { type: integer, readOnly: true, example: 1 }
+        name: { type: string, minLength: 1, maxLength: 100, example: Java编程思想 }
+        author: { type: string, minLength: 1, maxLength: 60, example: Bruce Eckel }
+        category: { type: string, minLength: 1, maxLength: 30, example: 计算机 }
+        stock: { $ref: '#/components/schemas/Stock' }
+    BorrowRecord:
+      type: object
+      properties:
+        id: { type: integer, description: 借阅记录编号, example: 7 }
+        userId: { type: integer, example: 2 }
+        bookId: { type: integer, example: 1 }
+        bookName: { type: string, example: Java编程思想 }
+        borrowTime: { type: string, example: '2026-12-16T10:30:00' }
+        returnTime: { type: string, nullable: true, description: 未归还时为空, example: null }
+        status: { type: integer, enum: [0, 1], description: 0 未还，1 已还, example: 0 }
+        overdue: { type: boolean, description: 借出超过 30 天且仍未归还时为 true, example: false }
+    Success:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: integer, enum: [200], example: 200 }
+        message: { type: string, example: 操作成功 }
+    IdResult:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data: { type: integer, example: 7 }
+    Empty:
+      type: object
+      nullable: true
+      enum: [null]
+      example: null
+    Error:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: integer, description: 与 HTTP 状态码相同 }
+        message: { type: string, description: 失败原因 }
+        data: { $ref: '#/components/schemas/Empty' }
+  responses:
+    Done:
+      description: 操作成功
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Success'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Empty' }
+          example: { code: 200, message: 操作成功, data: null }
+    BadRequest:
+      description: 请求参数有误或不满足业务条件，具体原因见 message
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: 400, message: 请检查参数是否完整、格式是否正确, data: null }
+    Unauthorized:
+      description: 未提供令牌或令牌已失效
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: 401, message: 请先登录, data: null }
+    Forbidden:
+      description: 需要管理员权限
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: 403, message: 只有管理员可以维护图书, data: null }
+    ServerError:
+      description: 服务内部错误
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: 500, message: 请求处理失败，请查看控制台, data: null }

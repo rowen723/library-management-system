@@ -1,0 +1,100 @@
+* { box-sizing: border-box; }
+[v-cloak] { display: none; }
+body {
+    margin: 0;
+    color: #27363a;
+    background: #f4f6f7;
+    font: 15px/1.6 "Microsoft YaHei", sans-serif;
+}
+.wrap { width: min(1080px, 92%); margin: auto; }
+header { background: white; border-bottom: 1px solid #dfe5e5; }
+.top, .account, h1, nav, .search, .title, .pages {
+    display: flex;
+    align-items: center;
+}
+.top { gap: 50px; }
+h1, h2 { margin: 0; font-size: 21px; font-weight: 600; }
+h1 { gap: 10px; }
+.account { margin-left: auto; gap: 20px; }
+.account img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+button, input, select {
+    font: inherit;
+    color: inherit;
+    background: #fff;
+    border: 1px solid #cfd8da;
+    border-radius: 5px;
+    padding: 6px 15px;
+}
+button { cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { color: #125b4d; border-color: #26705f; }
+button:disabled { color: #a6afb1; cursor: default; }
+input:focus, select:focus { outline: 2px solid #97cabb; }
+.primary { background: #226858; border-color: #226858; color: white; padding-inline: 23px; }
+.primary:hover:not(:disabled) { color: white; background: #194d42; }
+.link, nav button { border: none; border-radius: 0; background: transparent; padding: 0; }
+.link { color: #176751; }
+.link:hover:not(:disabled) { text-decoration: underline; }
+nav { gap: 28px; }
+nav button { padding: 22px 5px 19px; border-bottom: 3px solid transparent; color: #516167; }
+nav .active { color: #1c6554; border-color: #226858; font-weight: bold; }
+section {
+    margin: 32px 0;
+    background: white;
+    border: 1px solid #e0e6e6;
+    border-radius: 8px;
+    padding: 26px 30px 22px;
+}
+.title { justify-content: space-between; margin-bottom: 22px; }
+.search { gap: 12px; margin-bottom: 24px; }
+.search input { width: 34%; }
+.search select { width: 185px; height: 38px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; text-align: left; }
+td, th { padding: 15px 16px; border-bottom: 1px solid #e7ebec; white-space: nowrap; }
+th { font-size: 14px; color: #536366; font-weight: 500; background: #f1f5f5; padding-block: 12px; }
+.book { font-weight: 600; color: #203436; }
+td:last-child, th:last-child { text-align: center; }
+tbody tr:hover { background: #f8fbfa; }
+.actions button + button { margin-left: 15px; }
+.muted, small { color: #6f7d82; }
+.red { color: #b24236; }
+.empty { height: 180px; color: #6f7d82; }
+.pages { gap: 14px; justify-content: flex-end; margin-top: 22px; font-size: 14px; }
+.pages .muted { margin-right: auto; }
+.pages button { padding: 4px 12px; }
+dialog { width: min(390px, 92%); border: 0; border-radius: 8px; padding: 28px; color: inherit; }
+dialog::backdrop { background: rgba(21, 33, 34, .36); }
+dialog .title button { font: 26px Arial; color: #667579; }
+dialog input { display: block; width: 100%; margin: 6px 0 14px; }
+dialog .primary { width: 100%; margin-top: 8px; }
+.switch { display: block; margin: 15px auto 0; }
+.profile img { width: 80px; height: 80px; object-fit: cover; border-radius: 50%; }
+.notice {
+    position: fixed;
+    left: 50%;
+    bottom: 32px;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 90%;
+    padding: 10px 20px;
+    border-radius: 5px;
+    background: #243c38;
+    color: white;
+}
+@media (max-width: 760px) {
+    .top, .search { flex-wrap: wrap; gap: 10px; }
+    .top { padding-top: 12px; }
+    nav { order: 3; width: 100%; }
+    nav button { padding-block: 8px; }
+    .account { gap: 10px; }
+    h1, h2 { font-size: 17px; gap: 5px; }
+    .account button { font-size: 14px; max-width: 107px; overflow: hidden; text-overflow: ellipsis; }
+    .primary, button { padding-inline: 12px; }
+    section { margin-top: 16px; padding: 16px 12px; }
+    .search input { width: 100%; }
+    .search select { flex: 1; width: 120px; min-width: 0; padding-inline: 6px; }
+    .pages { gap: 7px; }
+    td, th { padding: 12px 10px; }
+    td:last-child, th:last-child { position: sticky; right: 0; background: white; }
+    .actions button + button { margin-left: 8px; }
+}

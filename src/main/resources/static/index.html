@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>图书借阅管理系统</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" v-cloak>
+    <header>
+        <div class="wrap top">
+            <h1>
+                <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+                    <path fill="#26705f" d="M2 5q8-1 13 3v20q-5-4-13-3zm28 0q-8-1-13 3v20q5-4 13-3z"/>
+                    <path fill="#e6b14f" d="M21 4h5v12l-2.5-2-2.5 2z"/>
+                </svg>图书借阅管理系统
+            </h1>
+            <nav>
+                <button :class="{active: !showRecords}" @click="showBooks">图书查询</button>
+                <button :class="{active: showRecords}" @click="myRecords">我的借阅</button>
+            </nav>
+            <div class="account" v-if="user">
+                <button class="link" @click="open('个人信息')">
+                    <img v-if="user.avatar" :src="user.avatar" alt="">
+                    {{user.username}}
+                </button>
+                <button class="link" @click="logout">退出</button>
+            </div>
+            <div v-else class="account">
+                <button class="link" @click="open('注册')">注册</button>
+                <button class="primary" @click="open('登录')">登录</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="wrap">
+        <section v-if="!showRecords">
+            <div class="title">
+                <h2>图书目录</h2>
+                <button v-if="user && user.admin" class="primary" @click="editBook()">＋ 添加图书</button>
+            </div>
+            <form class="search" @submit.prevent="search">
+                <input v-model.trim="keyword" type="search" placeholder="输入书名或作者" aria-label="书名或作者">
+                <select v-model="category" aria-label="图书分类">
+                    <option value="">全部分类</option>
+                    <option v-for="c in categories" :key="c.category" :value="c.category">
+                        {{c.category}}（{{c.count}}）
+                    </option>
+                </select>
+                <button class="primary">查询</button>
+                <button type="button" @click="reset">重置</button>
+            </form>
+            <div class="scroll">
+                <table>
+                    <thead>
+                    <tr><th>编号</th><th>书名</th><th>作者</th><th>分类</th><th>可借册数</th><th>操作</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr v-for="book in books" :key="book.id">
+                        <td class="muted">{{book.id}}</td>
+                        <td class="book">{{book.name}}</td>
+                        <td>{{book.author}}</td>
+                        <td>{{book.category}}</td>
+                        <td :class="{muted: !book.stock}">{{book.stock || '已借完'}}</td>
+                        <td class="actions">
+                            <button class="link" @click="borrow(book)" :disabled="!book.stock || busy">借阅</button>
+                            <template v-if="user && user.admin">
+                                <button class="link" @click="editBook(book)">修改</button>
+                                <button class="link red" @click="removeBook(book)">删除</button>
+                            </template>
+                        </td>
+                    </tr>
+                    <tr v-if="!books.length"><td colspan="6" class="empty">没有找到符合条件的图书</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="pages">
+                <span class="muted">共 {{total}} 条</span>
+                <button @click="loadBooks(page - 1)" :disabled="page === 1">上一页</button>
+                <span>{{page}} / {{pages}}</span>
+                <button @click="loadBooks(page + 1)" :disabled="page >= pages">下一页</button>
+            </div>
+        </section>
+
+        <section v-else>
+            <div class="title">
+                <h2>我的借阅</h2>
+                <label><input type="checkbox" v-model="onlyBorrowed"> 只看未还</label>
+            </div>
+            <div class="scroll">
+                <table>
+                    <thead>
+                    <tr><th>记录编号</th><th>书名</th><th>借阅时间</th><th>归还时间</th><th>状态</th><th>操作</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr v-for="r in shownRecords" :key="r.id">
+                        <td class="muted">{{r.id}}</td>
+                        <td class="book">{{r.bookName}}</td>
+                        <td>{{formatTime(r.borrowTime)}}</td>
+                        <td>{{formatTime(r.returnTime)}}</td>
+                        <td :class="{red:r.overdue, muted:r.status === 1}">{{r.status === 1 ? '已还' : r.overdue ? '已超期' : '未还'}}</td>
+                        <td>
+                            <button class="link" v-if="r.status === 0" @click="returnBook(r)" :disabled="busy">还书</button>
+                            <span v-else class="muted">—</span>
+                        </td>
+                    </tr>
+                    <tr v-if="!shownRecords.length">
+                        <td colspan="6" class="empty">{{onlyBorrowed ? '没有待归还的书' : '还没有借阅记录'}}</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted">借阅期为 30 天，超过 30 天未还的书会标为超期。</p>
+        </section>
+    </main>
+
+    <dialog ref="dialog" @close="message = ''">
+        <div class="title">
+            <h2>{{title}}</h2>
+            <button class="link" @click="$refs.dialog.close()" aria-label="关闭">×</button>
+        </div>
+        <form v-if="title === '登录' || title === '注册'" @submit.prevent="login">
+            <label>用户名<input v-model.trim="loginForm.username" required minlength="2" maxlength="20" autocomplete="username" placeholder="2 至 20 个字符"></label>
+            <label>密码<input v-model="loginForm.password" type="password" required minlength="6" maxlength="60" :autocomplete="title==='登录' ? 'current-password' : 'new-password'" placeholder="至少 6 个字符"></label>
+            <button class="primary" :disabled="busy">{{title}}</button>
+            <button class="link switch" type="button" @click="open(title === '登录' ? '注册' : '登录')">
+                {{title === '登录' ? '没有账号？去注册' : '已有账号？去登录'}}
+            </button>
+        </form>
+        <div v-else-if="title === '个人信息' && user" class="profile">
+            <img v-if="user.avatar" :src="user.avatar" alt="头像">
+            <p>用户名　{{user.username}}</p>
+            <p>身　份　{{user.admin ? '管理员' : '读者'}}</p>
+            <p>编　号　{{user.id}}</p>
+            <label>更换头像<input type="file" accept="image/jpeg,image/png" @change="upload"></label>
+            <small>JPG 或 PNG，大小不超过 2 MB，宽高不超过 4096 像素。</small>
+        </div>
+        <form v-else @submit.prevent="saveBook">
+            <label>书名<input v-model.trim="form.name" maxlength="100" required></label>
+            <label>作者<input v-model.trim="form.author" maxlength="60" required></label>
+            <label>分类<input v-model.trim="form.category" maxlength="30" required></label>
+            <label>可借册数<input v-model.number="form.stock" type="number" min="0" max="100000" required></label>
+            <button class="primary" :disabled="busy">保存</button>
+        </form>
+        <p class="red" role="alert" v-if="message">{{message}}</p>
+    </dialog>
+    <div v-if="notice" class="notice" role="status">{{notice}}</div>
+</div>
+<script src="js/axios.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,219 @@
+### ==========================================
+### 0. 基础配置
+### ==========================================
+
+@base = http://localhost:8080
+@reader = xiaolin
+@password = reader123
+
+
+### ==========================================
+### 1. 公共接口测试（无需登录）
+### ==========================================
+
+### 1.1 跨域预检请求
+OPTIONS {{base}}/books
+Origin: http://localhost:5173
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: authorization,content-type
+
+
+### 1.2 查询全部图书（第一页）
+GET {{base}}/books?page=1&pageSize=6
+
+
+### 1.3 查询第二页图书
+GET {{base}}/books?page=2&pageSize=6
+
+
+### 1.4 按书名和分类搜索
+GET {{base}}/books?page=1&pageSize=6&keyword=活着&category=文学
+
+
+### 1.5 查询图书分类及数量
+GET {{base}}/books/categories
+
+
+### 1.6 查询11 号图书（新库为《Java编程思想》）
+GET {{base}}/books/11
+
+
+### ==========================================
+### 2. 普通用户注册与登录
+### ==========================================
+
+### 2.1 注册读者（首次使用时执行）
+POST {{base}}/register
+Content-Type: application/json
+
+{
+  "username": "{{reader}}",
+  "password": "{{password}}"
+}
+
+
+### 2.2 读者登录
+POST {{base}}/login
+Content-Type: application/json
+
+{
+  "username": "{{reader}}",
+  "password": "{{password}}"
+}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("token", response.body.data);
+    }
+%}
+
+
+### 2.3 查询个人信息
+GET {{base}}/user/info
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 3. 普通用户借阅与归还
+### ==========================================
+
+### 3.1 借阅前查看库存
+GET {{base}}/books/11
+
+
+### 3.2 借阅11 号图书（新库为《Java编程思想》）
+POST {{base}}/borrow/11
+Authorization: Bearer {{token}}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("recordId", response.body.data);
+    }
+%}
+
+
+### 3.3 重复借阅（预期失败）
+POST {{base}}/borrow/11
+Authorization: Bearer {{token}}
+
+
+### 3.4 查询个人借阅记录
+GET {{base}}/borrow/records
+Authorization: Bearer {{token}}
+
+
+### 3.5 归还图书
+PUT {{base}}/borrow/{{recordId}}/return
+Authorization: Bearer {{token}}
+
+
+### 3.6 重复归还（预期失败）
+PUT {{base}}/borrow/{{recordId}}/return
+Authorization: Bearer {{token}}
+
+
+### 3.7 归还后再次查看库存
+GET {{base}}/books/11
+
+
+### ==========================================
+### 4. 权限与参数校验
+### ==========================================
+
+### 4.1 不登录借书（预期401）
+POST {{base}}/borrow/11
+
+
+### 4.2 普通用户修改图书库存（预期403）
+PUT {{base}}/books/11/stock?stock=20
+Authorization: Bearer {{token}}
+
+
+### 4.3 页码不能为0（预期400）
+GET {{base}}/books?page=0
+
+
+### ==========================================
+### 5. 管理员登录
+### ==========================================
+
+### 5.1 管理员登录
+POST {{base}}/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "book123456"
+}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("adminToken", response.body.data);
+    }
+%}
+
+
+### ==========================================
+### 6. 管理员图书管理
+### ==========================================
+
+### 6.1 非法JSON（预期400）
+POST {{base}}/books
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{"name": "缺少右括号"
+
+
+### 6.2 库存不能为小数（预期400）
+POST {{base}}/books
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "测试书",
+  "author": "测试作者",
+  "category": "测试",
+  "stock": 1.5
+}
+
+
+### 6.3 新增图书《围城》
+POST {{base}}/books
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "围城",
+  "author": "钱钟书",
+  "category": "文学",
+  "stock": 2
+}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("bookId", response.body.data);
+    }
+%}
+
+
+### 6.4 修改刚刚添加的图书
+PUT {{base}}/books/{{bookId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "围城",
+  "author": "钱钟书",
+  "category": "文学",
+  "stock": 3
+}
+
+
+### 6.5 删除刚刚添加的图书
+DELETE {{base}}/books/{{bookId}}
+Authorization: Bearer {{adminToken}}
+
+
+### 6.6 验证删除结果（预期查询不到）
+GET {{base}}/books/{{bookId}}
